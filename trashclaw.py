@@ -155,6 +155,50 @@ TOOLS = [
                 "required": ["thought"]
             }
         }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "git_status",
+            "description": "Show the working tree status. Displays staged/unstaged changes, untracked files.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Repository path (default: current directory)"}
+                },
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "git_diff",
+            "description": "Show changes between commits, working tree, etc. Defaults to unstaged changes.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "staged": {"type": "boolean", "description": "Show staged changes only"},
+                    "path": {"type": "string", "description": "Repository path (default: current directory)"}
+                },
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "git_commit",
+            "description": "Commit staged changes with a message. Use git_status first to review.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "message": {"type": "string", "description": "Commit message"},
+                    "path": {"type": "string", "description": "Repository path (default: current directory)"}
+                },
+                "required": ["message"]
+            }
+        }
     }
 ]
 
@@ -394,6 +438,47 @@ def tool_think(thought: str) -> str:
     return f"[Thought recorded, no side effects]"
 
 
+def _run_git(repo_path: str, *args) -> str:
+    """Run a git command and return output."""
+    import subprocess
+    repo = repo_path or os.getcwd()
+    try:
+        result = subprocess.run(
+            ["git", "-C", repo] + list(args),
+            capture_output=True, text=True, timeout=30
+        )
+        if result.returncode != 0:
+            return f"Error: {result.stderr}"
+        return result.stdout or "(no output)"
+    except FileNotFoundError:
+        return "Error: git not found. Is it installed?"
+    except Exception as e:
+        return f"Error running git: {e}"
+
+
+def tool_git_status(path: str = None) -> str:
+    """Show working tree status."""
+    return _run_git(path or ".", "status", "--short")
+
+
+def tool_git_diff(staged: bool = False, path: str = None) -> str:
+    """Show changes."""
+    args = ["diff"]
+    if staged:
+        args.append("--staged")
+    return _run_git(path or ".", *args)
+
+
+def tool_git_commit(message: str, path: str = None) -> str:
+    """Commit staged changes."""
+    # Check if there are staged changes
+    status = _run_git(path or ".", "status", "--short")
+    staged = [l for l in status.split("\n") if l.strip().startswith(("M", "A", "D"))]
+    if not staged:
+        return "Error: No staged changes. Use git_diff first, then stage with: git add <files>"
+    return _run_git(path or ".", "commit", "-m", message)
+
+
 # Tool dispatch
 TOOL_DISPATCH = {
     "read_file": lambda args: tool_read_file(args["path"], args.get("offset"), args.get("limit")),
@@ -404,6 +489,9 @@ TOOL_DISPATCH = {
     "find_files": lambda args: tool_find_files(args["pattern"], args.get("path")),
     "list_dir": lambda args: tool_list_dir(args.get("path")),
     "think": lambda args: tool_think(args["thought"]),
+    "git_status": lambda args: tool_git_status(args.get("path")),
+    "git_diff": lambda args: tool_git_diff(args.get("staged", False), args.get("path")),
+    "git_commit": lambda args: tool_git_commit(args["message"], args.get("path")),
 }
 
 
