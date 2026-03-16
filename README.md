@@ -84,16 +84,36 @@ But TrashClaw runs on anything. Point `TRASHCLAW_URL` at any server.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `TRASHCLAW_URL` | `http://localhost:8080` | Any OpenAI-compatible endpoint |
+| `TRASHCLAW_BACKEND` | `auto` | Backend: auto, llama.cpp, ollama, lmstudio |
 | `TRASHCLAW_MAX_ROUNDS` | `15` | Max tool rounds per task |
 | `TRASHCLAW_AUTO_SHELL` | `0` | Set `1` to auto-approve commands |
 
 ```bash
+# Auto-detect backend (ollama, lmstudio, or llama.cpp)
+TRASHCLAW_BACKEND=auto python3 trashclaw.py
+
+# Use Ollama specifically
+TRASHCLAW_BACKEND=ollama python3 trashclaw.py
+
+# Use LM Studio
+TRASHCLAW_BACKEND=lmstudio python3 trashclaw.py
+
 # Use a remote server
 TRASHCLAW_URL=http://192.168.0.50:8080 python3 trashclaw.py
 
 # Work in a specific directory, auto-approve commands
 TRASHCLAW_AUTO_SHELL=1 python3 trashclaw.py --cwd ~/myproject
 ```
+
+## Supported Backends
+
+TrashClaw automatically detects and supports:
+
+- **llama.cpp** (default port 8080) - The original, fastest local server
+- **Ollama** (port 11434) - Easy model management, popular for macOS/Linux
+- **LM Studio** (port 1234) - Desktop app with model catalog, Windows-first
+
+Set `TRASHCLAW_BACKEND=auto` to let TrashClaw find the first available backend, or specify one explicitly.
 
 ## Commands
 

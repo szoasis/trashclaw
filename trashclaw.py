@@ -24,10 +24,44 @@ from datetime import datetime
 from typing import Dict, List, Optional, Tuple, Any
 
 # ── Config ──
+BACKEND = os.environ.get("TRASHCLAW_BACKEND", "auto")  # auto, llama.cpp, ollama, lmstudio
 LLAMA_URL = os.environ.get("TRASHCLAW_URL", "http://localhost:8080")
 MODEL_NAME = os.environ.get("TRASHCLAW_MODEL", "local")
 MAX_TOOL_ROUNDS = int(os.environ.get("TRASHCLAW_MAX_ROUNDS", "15"))
 MAX_OUTPUT_CHARS = 8000
+
+
+def detect_backend() -> Tuple[str, str]:
+    """Detect available backend and return (backend_name, url)."""
+    backends = {
+        "ollama": "http://localhost:11434",
+        "lmstudio": "http://localhost:1234",
+        "llama.cpp": "http://localhost:8080",
+    }
+    
+    if BACKEND != "auto":
+        return BACKEND, backends.get(BACKEND, LLAMA_URL)
+    
+    # Auto-detect
+    for name, url in backends.items():
+        try:
+            test_url = f"{url}/api/tags" if name == "ollama" else f"{url}/v1/models"
+            req = urllib.request.Request(test_url, method="GET")
+            with urllib.request.urlopen(req, timeout=2) as resp:
+                if resp.status == 200:
+                    return name, url
+        except:
+            pass
+    
+    # Default to llama.cpp
+    return "llama.cpp", "http://localhost:8080"
+
+
+# Auto-detect backend on startup
+DETECTED_BACKEND, DETECTED_URL = detect_backend()
+# Use detected URL if using auto mode
+if BACKEND == "auto":
+    LLAMA_URL = DETECTED_URL
 APPROVE_SHELL = os.environ.get("TRASHCLAW_AUTO_SHELL", "0") != "1"
 HISTORY: List[Dict] = []
 CWD = os.getcwd()
